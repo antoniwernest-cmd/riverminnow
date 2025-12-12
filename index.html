@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Riverminnow – 3x4 Grid</title>
+
+<style>
+body{
+  font-family:"Century Gothic", Arial, sans-serif;
+  max-width:1200px;
+  margin:auto;
+  padding:20px;
+}
+h1{text-align:center;margin-bottom:6px}
+.sub{text-align:center;color:#555;margin-top:0}
+
+.field-row{margin:16px 0}
+label{font-weight:bold;display:block;margin-bottom:6px}
+input,select{
+  width:100%;
+  padding:10px;
+  font-family:"Century Gothic", Arial, sans-serif;
+  box-sizing:border-box;
+}
+
+.date-row{display:flex;gap:10px}
+.date-row select{flex:1}
+
+.layout{display:flex;gap:22px;margin-top:12px}
+.col{flex:1;min-width:280px}
+.col.wide{flex:1.4}
+
+.panel-title{
+  font-weight:bold;
+  margin:8px 0;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+.remaining{
+  background:#efefef;
+  padding:6px 10px;
+  border-radius:999px;
+  font-weight:bold;
+}
+
+.bank{
+  border:1px solid #ccc;
+  border-radius:10px;
+  background:#f8f8f8;
+  padding:10px;
+  min-height:300px;
+}
+.bank.over{outline:2px dashed #1b77c5;outline-offset:4px}
+
+.tile{
+  border:1px solid #888;
+  border-radius:10px;
+  padding:10px;
+  background:#f2f2f2;
+  margin:8px 0;
+  cursor:grab;
+  user-select:none;
+}
+.tile:active{cursor:grabbing}
+
+.pager{
+  display:flex;
+  justify-content:center;
+  gap:12px;
+  margin-bottom:10px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+.pager button{padding:8px 12px;font-family:"Century Gothic", Arial, sans-serif;cursor:pointer}
+.pager span{font-weight:bold}
+
+/* ✅ GRID: 3 rows x 4 cols */
+.grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:12px;
+}
+
+.pad{
+  border:2px dashed #888;
+  border-radius:10px;
+  padding:10px;
+  min-height:120px;
+  background:#fff;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.pad.over{background:#e6f4ff;border-color:#1b77c5}
+.pad.na{opacity:.35;background:#f6f6f6}
+
+.pad-num{
+  width:30px;height:30px;
+  border-radius:8px;
+  background:#eee;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:bold;
+}
+
+.sentence{
+  font-size:0.95rem;
+  line-height:1.25;
+}
+
+.slot{
+  border:1px solid #bbb;
+  border-radius:8px;
+  min-height:34px;
+  padding:6px;
+  background:#fff;
+}
+.slot .tile{
+  border:none;
+  background:transparent;
+  margin:0;
+  padding:0;
+}
+
+.controls{
+  margin-top:14px;
+  display:flex;
+  justify-content:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.controls button{
+  padding:10px 14px;
+  font-family:"Century Gothic", Arial, sans-serif;
+  cursor:pointer;
+}
+
+.note{
+  text-align:center;
+  color:#555;
+  font-size:.9rem;
+  margin-top:8px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Riverminnow – Super Simple Words</h1>
+<p class="sub">Drag the word into the box. You can drag it back out.</p>
+
+<form name="riverminnow" method="POST" netlify>
+  <input type="hidden" name="form-name" value="riverminnow">
+  <input type="hidden" name="activity-code" value="RIVERMINNOW-3x4-V2">
+  <input type="hidden" name="student-score" id="student-score">
+  <input type="hidden" name="correct-count" id="correct-count">
+  <input type="hidden" name="incorrect-count" id="incorrect-count">
+  <input type="hidden" name="attempted-count" id="attempted-count">
+
+  <div class="field-row">
+    <label>Student ID</label>
+    <input type="text" name="student-id" required>
+  </div>
+
+  <div class="field-row">
+    <label>Date</label>
+    <div class="date-row">
+      <select name="month" required>
+        <option value="">Month</option>
+        <option>January</option><option>February</option><option>March</option>
+        <option>April</option><option>May</option><option>June</option>
+        <option>July</option><option>August</option><option>September</option>
+        <option>October</option><option>November</option><option>December</option>
+      </select>
+      <select name="day" id="day" required>
+        <option value="">Day</option>
+      </select>
+      <select name="year" required>
+        <option value="">Year</option>
+        <option>2024</option><option>2025</option><option>2026</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="col">
+      <div class="panel-title">
+        <span>Word Bank</span>
+        <span id="remaining" class="remaining">Remaining: 0</span>
+      </div>
+      <div id="bank" class="bank"></div>
+
+      <div class="controls">
+        <button type="button" id="reset">Reset Page</button>
+      </div>
+    </div>
+
+    <div class="col wide">
+      <div class="pager">
+        <button type="button" id="prev">Previous</button>
+        <span id="pageLabel"></span>
+        <button type="button" id="next">Next</button>
+      </div>
+
+      <div id="grid" class="grid"></div>
+
+      <div class="controls">
+        <button type="submit">Submit</button>
+      </div>
+
+      <p class="note">
+        Submit anytime.<br>
+        Score = correct ÷ (correct + incorrect). Blanks do not count.
+      </p>
+    </div>
+  </div>
+</form>
+
+<script>
+/* ---------- date dropdown ---------- */
+const daySel = document.getElementById("day");
+for(let d=1; d<=31; d++){
+  const o=document.createElement("option");
+  o.value=String(d);
+  o.textContent=String(d);
+  daySel.appendChild(o);
+}
+
+/* ---------- items (your sentences) ---------- */
+const items = [
+  { full:"I see a fluffy ________.", answer:"cat" },
+  { full:"I see a ________ bark.", answer:"dog" },
+  { full:"The hot yellow ________ is big.", answer:"sun" },
+  { full:"The ________ above is blue.", answer:"sky" },
+  { full:"I have a ________ on my head.", answer:"hat" },
+  { full:"I eat an ________ at snack time.", answer:"apple" },
+  { full:"The rolling beach ________ is red.", answer:"ball" },
+  { full:"I sit on a ________ at the beach.", answer:"chair" },
+  { full:"I read a ________.", answer:"book" },
+  { full:"I drink ________.", answer:"water" },
+
+  { full:"I see a ________ swim.", answer:"fish" },
+  { full:"I see a ________ fly.", answer:"bird" },
+  { full:"The ________ is hot but good.", answer:"soup" },
+  { full:"The ________ is slippery.", answer:"ice" },
+  { full:"I put on my new running ________.", answer:"shoes" },
+  { full:"I wear a ________ when it is cold.", answer:"coat" },
+  { full:"I go on the slide at the ________.", answer:"park" },
+  { full:"I jump on the ________.", answer:"bed" },
+  { full:"I open the ________.", answer:"door" }
+];
+
+// If you want exactly 20 again, add one more item here.
+// For now, this list has 19 (because you stopped at door).
+// I'll auto-handle the count (pages adjust automatically).
+
+/* ---------- emojis ---------- */
+const emoji = {
+  cat:"🐱", dog:"🐶", sun:"☀️", sky:"🌤️", hat:"🧢",
+  apple:"🍎", ball:"⚽", chair:"🪑", book:"📘", water:"💧",
+  fish:"🐟", bird:"🐦", soup:"🥣", ice:"🧊", shoes:"👟",
+  coat:"🧥", park:"🌳", bed:"🛏️", door:"🚪"
+};
+const getEmoji = (w) => emoji[w] || "⭐";
+
+/* ---------- elements ---------- */
+const bank = document.getElementById("bank");
+const grid = document.getElementById("grid");
+const remaining = document.getElementById("remaining");
+const pageLabel = document.getElementById("pageLabel");
+
+/* ---------- paging + grid setup ---------- */
+let dragged = null;
+let page = 0;
+const pageSize = 12;                 // 3x4 grid
+const maxPage = Math.ceil(items.length / pageSize) - 1;
+
+/* ---------- tiles (created once) ---------- */
+const tiles = items.map((it,i)=>{
+  const t=document.createElement("div");
+  t.className="tile";
+  t.textContent=`${getEmoji(it.answer)} ${it.answer}`;
+  t.draggable=true;
+  t.dataset.word=it.answer;
+  t.dataset.page=Math.floor(i/pageSize);
+  t.addEventListener("dragstart",()=>dragged=t);
+  t.addEventListener("dragend",()=>dragged=null);
+  return t;
+});
+
+/* ---------- state per question ---------- */
+const state = items.map(it => ({
+  choice:"",
+  correct:it.answer,
+  blank:it.full
+}));
+
+function clearWordEverywhere(word){
+  state.forEach(s => { if(s.choice === word) s.choice = ""; });
+  document.querySelectorAll(".slot").forEach(slot=>{
+    const t = slot.querySelector(".tile");
+    if(t && t.dataset.word === word) slot.innerHTML = "";
+  });
+}
+
+/* ---------- bank: drag back out ---------- */
+bank.addEventListener("dragover",(e)=>{ if(dragged) e.preventDefault(); bank.classList.add("over"); });
+bank.addEventListener("dragleave",()=>bank.classList.remove("over"));
+bank.addEventListener("drop",(e)=>{
+  if(!dragged) return;
+  e.preventDefault();
+  bank.classList.remove("over");
+  clearWordEverywhere(dragged.dataset.word);
+  bank.appendChild(dragged);
+  render();
+});
+
+function renderBank(){
+  bank.innerHTML="";
+  tiles
+    .filter(t => +t.dataset.page === page)
+    .filter(t => !(t.parentElement && t.parentElement.classList.contains("slot")))
+    .sort((a,b)=>a.dataset.word.localeCompare(b.dataset.word))
+    .forEach(t=>bank.appendChild(t));
+  remaining.textContent = `Remaining: ${bank.children.length}`;
+}
+
+function buildGrid(){
+  grid.innerHTML="";
+  const start = page * pageSize;
+
+  for(let i=0; i<pageSize; i++){
+    const idx = start + i;
+
+    const pad = document.createElement("div");
+    pad.className = "pad";
+
+    const num = document.createElement("div");
+    num.className = "pad-num";
+    num.textContent = (idx < items.length) ? (idx+1) : "—";
+
+    const sentence = document.createElement("div");
+    sentence.className = "sentence";
+    sentence.textContent = (idx < items.length) ? items[idx].full : "N/A";
+
+    const slot = document.createElement("div");
+    slot.className = "slot";
+
+    if(idx >= items.length){
+      pad.classList.add("na");
+    } else if(state[idx].choice){
+      const tile = tiles.find(t => t.dataset.word === state[idx].choice);
+      if(tile) slot.appendChild(tile);
+    }
+
+    pad.addEventListener("dragover",(e)=>{
+      if(!dragged || idx >= items.length) return;
+      e.preventDefault();
+      pad.classList.add("over");
+    });
+    pad.addEventListener("dragleave",()=>pad.classList.remove("over"));
+
+    pad.addEventListener("drop",(e)=>{
+      if(!dragged || idx >= items.length) return;
+      e.preventDefault();
+      pad.classList.remove("over");
+
+      // clear dragged word from any other pad
+      clearWordEverywhere(dragged.dataset.word);
+
+      // clear existing tile in this slot (send back to bank)
+      const existing = slot.querySelector(".tile");
+      if(existing) bank.appendChild(existing);
+
+      // set choice + place tile
+      slot.innerHTML="";
+      slot.appendChild(dragged);
+      state[idx].choice = dragged.dataset.word;
+
+      render();
+    });
+
+    pad.append(num, sentence, slot);
+    grid.appendChild(pad);
+  }
+}
+
+function render(){
+  const start = page * pageSize + 1;
+  const end = Math.min(start + pageSize - 1, items.length);
+  pageLabel.textContent = `Page ${page+1} of ${maxPage+1} (${start}–${end})`;
+
+  document.getElementById("prev").disabled = (page === 0);
+  document.getElementById("next").disabled = (page === maxPage);
+
+  buildGrid();
+  renderBank();
+}
+
+/* ---------- buttons ---------- */
+document.getElementById("prev").onclick = ()=>{ if(page>0){ page--; render(); } };
+document.getElementById("next").onclick = ()=>{ if(page<maxPage){ page++; render(); } };
+
+document.getElementById("reset").onclick = ()=>{
+  const start = page * pageSize;
+  const end = Math.min(start + pageSize - 1, items.length - 1);
+  for(let i=start;i<=end;i++) state[i].choice="";
+  render();
+};
+
+/* ---------- Netlify submission + scoring ---------- */
+const form = document.querySelector("form[name='riverminnow']");
+form.addEventListener("submit",()=>{
+  document.querySelectorAll(".q-hidden").forEach(el=>el.remove());
+
+  let correctCount=0, incorrectCount=0;
+
+  state.forEach((s, i)=>{
+    const attempted = s.choice !== "";
+    const right = attempted && (s.choice === s.correct);
+    if(attempted){
+      if(right) correctCount++;
+      else incorrectCount++;
+    }
+
+    [
+      ["sentence", s.blank],
+      ["answer", s.choice],
+      ["attempted", attempted ? "1" : "0"],
+      ["correct", right ? "1" : "0"]
+    ].forEach(([k,v])=>{
+      const h=document.createElement("input");
+      h.type="hidden";
+      h.className="q-hidden";
+      h.name=`q${i+1}-${k}`;
+      h.value=v;
+      form.appendChild(h);
+    });
+  });
+
+  const attemptedCount = correctCount + incorrectCount;
+  const score = attemptedCount === 0 ? 0 : (correctCount / attemptedCount);
+
+  document.getElementById("student-score").value = score.toFixed(3);
+  document.getElementById("correct-count").value = String(correctCount);
+  document.getElementById("incorrect-count").value = String(incorrectCount);
+  document.getElementById("attempted-count").value = String(attemptedCount);
+});
+
+/* ---------- init ---------- */
+render();
+</script>
+
+</body>
+</html>
